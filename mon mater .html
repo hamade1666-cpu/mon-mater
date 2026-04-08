@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>معسكر المعذا الجوي - الأمن السيبراني</title>
+    
+    <!-- استيراد الخطوط -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #000000;
+            --card-bg: rgba(5, 15, 5, 0.92); /* خلفية أغمق لقراءة أفضل */
+            --card-border: rgba(0, 255, 65, 0.3);
+            --primary-green: #00ff41;
+            --dim-green: #002200;
+            --text-color: #e0e0e0;
+            --text-muted: #88aa88;
+            --accent-color: #008f11;
+            --alert-red: #ff3333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            /* تحديد لون النص عند التحديد */
+            ::selection { background: var(--primary-green); color: #000; }
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Cairo', sans-serif;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* --- الخلفية الثلاثية الأبعاد --- */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            background: #000500;
+            transition: opacity 2s ease;
+        }
+
+        /* --- تأثير شبكة خفيفة فوق الخلفية --- */
+        #grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(rgba(0, 255, 65, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 65, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* --- شاشة الافتتاحية (محسنة) --- */
+        #intro-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Fira Code', monospace;
+            padding: 20px;
+        }
+
+        .terminal-text {
+            color: var(--primary-green);
+            font-size: 1.1rem;
+            white-space: pre-wrap;
+            text-align: left;
+            direction: ltr;
+            line-height: 1.8;
+            max-width: 800px;
+            text-shadow: 0 0 8px var(--primary-green);
+            border-left: 2px solid var(--primary-green);
+            padding-left: 15px;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 12px;
+            height: 24px;
+            background-color: var(--primary-green);
+            animation: blink 1s infinite;
+            vertical-align: middle;
+            margin-left: 5px;
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        /* --- المحتوى الرئيسي --- */
+        #main-content {
+            display: none;
+            opacity: 0;
+            transition: opacity 1s ease-in;
+            position: relative;
+            z-index: 1;
+            padding-bottom: 120px;
+        }
+
+        /* --- الهيدر (تصميم واجهة) --- */
+        header {
+            padding: 10px 30px;
+            border-bottom: 1px solid var(--card-border);
+            background: rgba(0, 5, 0, 0.95);
+            backdrop-filter: blur(15px);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-content {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .camp-logo {
+            height: 60px;
+            width: auto;
+            filter: drop-shadow(0 0 8px var(--primary-green));
+            border: 1px solid var(--primary-green);
+            padding: 4px;
+            background: #000;
+            position: relative;
+        }
+
+        .camp-logo::after {
+            content: '';
+            position: absolute;
+            bottom: -5px; right: -5px;
+            width: 10px; height: 10px;
+            border-bottom: 2px solid var(--primary-green);
+            border-right: 2px solid var(--primary-green);
+        }
+
+        .camp-title .main-name {
+            font-size: 1.6rem;
+            color: var(--primary-green);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 15px rgba(0, 255, 65, 0.4);
+            line-height: 1;
+        }
+
+        .camp-title .wing-name {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+            letter-spacing: 1px;
+            margin-top: 5px;
+        }
+
+        .portal-badge {
+            border: 1px solid var(--primary-green);
+            padding: 8px 20px;
+            color: var(--primary-green);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            background: rgba(0, 255, 65, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .portal-badge::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.2), transparent);
+            animation: scan 3s infinite;
+        }
+
+        @keyframes scan { 0% { left: -100%; } 100% { left: 100%; } }
+
+        /* --- الأقسام (بطاقات HUD) --- */
+        section {
+            padding: 60px 20px;
+            max-width: 1400px;
+            margin: 40px auto;
+            border-radius: 2px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            position: relative;
+            /* زوايا مشطوفة تقنية */
+            clip-path: polygon(
+                0 0, 
+                100% 0, 
+                100% calc(100% - 20px), 
+                calc(100% - 20px) 100%, 
+                0 100%
+            );
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            opacity: 0; /* للأنيميشن */
+            transform: translateY(30px);
+        }
+
+        section.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* زخرفة الزوايا */
+        section::before {
+            content: '';
+            position: absolute;
+            top: 0; right: 0;
+            width: 100px; height: 2px;
+            background: var(--primary-green);
+        }
+        section::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100px; height: 2px;
+            background: var(--primary-green);
+        }
+
+        h2 {
+            color: var(--primary-green);
+            margin-bottom: 40px;
+            font-size: 2rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+            padding-bottom: 15px;
+        }
+
+        h2::before {
+            content: '[ DATA_LOG ]';
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-left: 15px;
+            letter-spacing: 2px;
+        }
+
+        /* --- الشبكة والبطاقات --- */
+        .events-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 30px;
+        }
+
+        .event-card {
+            background: rgba(0, 10, 0, 0.6);
+            border: 1px solid #1a331a;
+            border-radius: 4px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+            padding: 0;
+        }
+
+        .event-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 15px 30px rgba(0, 255, 65, 0.15);
+            border-color: var(--primary-green);
+        }
+
+        /* شريط علوي للبطاقة */
+        .card-header {
+            background: rgba(0, 255, 65, 0.1);
+            padding: 8px 15px;
+            border-bottom: 1px solid #1a331a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-status {
+            width: 8px; height: 8px;
+            background: var(--primary-green);
+            border-radius: 50%;
+            box-shadow: 0 0 5px var(--primary-green);
+        }
+
+        .event-body {
+            padding: 25px;
+        }
+
+        .event-date {
+            font-family: 'Fira Code', monospace;
+            color: var(--accent-color);
+            font-size: 0.75rem;
+            margin-bottom: 10px;
+            display: inline-block;
+            background: rgba(0, 255, 65, 0.1);
+            padding: 2px 6px;
+            border-radius: 2px;
+        }
+
+        .event-title {
+            color: #fff;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .event-desc {
+            color: #bbb;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            border-right: 2px solid var(--dim-green);
+            padding-right: 10px;
+        }
+
+        /* --- صندوق الطقس (Weather Alert) --- */
+        .weather-alert-box {
+            background: linear-gradient(135deg, rgba(50, 20, 0, 0.9) 0%, rgba(20, 50, 0, 0.9) 100%);
+            border: 1px solid #ccaa00;
+            padding: 30px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            position: relative;
+            box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .weather-alert-box::before {
+            content: 'WARNING';
+            position: absolute;
+            top: -12px;
+            right: 20px;
+            background: #ccaa00;
+            color: #000;
+            font-weight: bold;
+            font-family: 'Fira Code', monospace;
+            padding: 2px 10px;
+            font-size: 0.8rem;
+        }
+
+        .weather-alert-icon {
+            font-size: 4rem;
+            color: #ffcc00;
+            animation: pulse 1.5s infinite;
+            filter: drop-shadow(0 0 10px rgba(255, 204, 0, 0.6));
+            flex-shrink: 0;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; text-shadow: 0 0 20px #ffcc00; }
+            50% { transform: scale(1.1); opacity: 0.7; text-shadow: 0 0 10px #ffcc00; }
+            100% { transform: scale(1); opacity: 1; text-shadow: 0 0 20px #ffcc00; }
+        }
+
+        .weather-details p {
+            margin-bottom: 12px;
+            font-size: 1.1rem;
+            line-height: 1.8;
+        }
+
+        .highlight {
+            color: #ffcc00;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(255, 204, 0, 0.5);
+            padding: 0 5px;
+            border-bottom: 1px dashed #ffcc00;
+        }
+
+        /* --- الأزرار (أزرار تفاعلية) --- */
+        .btn {
+            background: rgba(0, 255, 65, 0.05);
+            color: var(--primary-green);
+            border: 1px solid var(--primary-green);
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-family: 'Fira Code', monospace;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 0%; height: 100%;
+            background: var(--primary-green);
+            z-index: -1;
+            transition: width 0.3s ease;
+        }
+
+        .btn:hover::before { width: 100%; }
+        .btn:hover { color: #000; box-shadow: 0 0 20px var(--primary-green); }
+
+        .btn-large {
+            padding: 25px 70px;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .btn-danger {
+            border-color: var(--alert-red);
+            color: var(--alert-red);
+            background: rgba(255, 51, 51, 0.05);
+        }
+        .btn-danger::before { background: var(--alert-red); }
+        .btn-danger:hover { box-shadow: 0 0 20px var(--alert-red); color: #fff; }
+
+        /* --- الشاشات المنبثقة (Overlays) --- */
+        #start-overlay, #tribute-overlay, #final-blackout {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9998;
+            backdrop-filter: blur(10px);
+        }
+
+        #start-overlay { background: rgba(0, 0, 0, 0.95); }
+        #tribute-overlay { z-index: 10000; pointer-events: none; }
+        #final-blackout { background: #000; z-index: 10001; }
+
+        /* --- النهاية والوداع --- */
+        .tribute-text {
+            color: #fff;
+            font-size: 2.5rem;
+            font-weight: 900;
+            text-shadow: 0 0 30px var(--primary-green);
+            margin-bottom: 40px;
+            text-align: center;
+            max-width: 90%;
+            line-height: 1.4;
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 1.5s ease;
+            border: 1px solid var(--primary-green);
+            padding: 40px;
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .farewell-logo {
+            width: 250px;
+            height: auto;
+            opacity: 0;
+            transform: scale(0.5) rotate(-10deg);
+            transition: all 2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 30px var(--primary-green));
+            border: 2px solid var(--primary-green);
+            padding: 10px;
+        }
+
+        /* --- قسم الخروج --- */
+        .exit-section {
+            text-align: center;
+            padding: 60px 20px;
+            margin-top: 80px;
+            border-top: 1px solid var(--card-border);
+        }
+
+        /* --- شريط التمرير المخصص --- */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #000; border-left: 1px solid #111; }
+        ::-webkit-scrollbar-thumb { 
+            background: var(--dim-green); 
+            border: 1px solid var(--primary-green); 
+            border-radius: 2px;
+        }
+        ::-webkit-scrollbar-thumb:hover { background: var(--primary-green); }
+
+        /* استجابة للهواتف */
+        @media (max-width: 768px) {
+            .header-content { flex-direction: column; text-align: center; gap: 15px; }
+            .header-left { flex-direction: column; }
+            .events-grid { grid-template-columns: 1fr; }
+            h2 { font-size: 1.5rem; flex-direction: column; align-items: flex-start; }
+            h2::before { margin-left: 0; margin-bottom: 5px; }
+            .tribute-text { font-size: 1.5rem; padding: 20px; }
+            .weather-alert-box { flex-direction: column; text-align: center; }
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <!-- خلفية الـ 3D -->
+    <div id="canvas-container"></div>
+    <!-- شبكة ديكورية -->
+    <div id="grid-overlay"></div>
+
+    <!-- شاشة الاختراق -->
+    <div id="intro-screen">
+        <div class="terminal-text" id="terminal-content"></div>
+        <span class="cursor"></span>
+    </div>
+
+    <!-- زر البدء -->
+    <div id="start-overlay">
+        <h1 style="color: var(--primary-green); margin-bottom: 20px; font-family: 'Fira Code'; font-size: 2rem; letter-spacing: 2px;">SYSTEM READY</h1>
+        <button class="btn btn-large" id="start-btn">ENTER SYSTEM</button>
+    </div>
+
+    <!-- طبقة الوداع والتحية -->
+    <div id="tribute-overlay">
+        <div class="tribute-text" id="tribute-msg">تحية : شكر لقائدينا على جهودهم و إنشاء هذا المعسكر</div>
+        <img src="https://plain-eeur-prod-public.komododecks.com/202604/08/C1GXtXUzlU4qkiCerfqY/image.png" alt="شعار المعسكر" class="farewell-logo" id="farewell-logo-img">
+    </div>
+
+    <!-- الشاشة السوداء النهائية -->
+    <div id="final-blackout">
+        <button class="btn btn-large" id="replay-btn">REBOOT SYSTEM</button>
+    </div>
+
+    <!-- المحتوى الرئيسي -->
+    <div id="main-content">
+        <header>
+            <div class="header-content">
+                <div class="header-left">
+                    <div style="position: relative;">
+                        <img src="https://plain-eeur-prod-public.komododecks.com/202604/08/C1GXtXUzlU4qkiCerfqY/image.png" alt="شعار المعسكر" class="camp-logo">
+                        <!-- مؤشر حي -->
+                        <div style="position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; background: var(--primary-green); border-radius: 50%; box-shadow: 0 0 10px var(--primary-green); animation: blink 1s infinite;"></div>
+                    </div>
+                    <div class="camp-title">
+                        <div class="main-name">معسكر المعذا الجوي</div>
+                        <div class="wing-name">CYBER SECURITY WING</div>
+                    </div>
+                </div>
+                <div class="portal-badge">SECURE PORTAL: WEATHER</div>
+            </div>
+        </header>
+
+        <main>
+            <section>
+                <h2>السجلات الأمنية والأحداث السابقة</h2>
+                <div class="events-grid">
+                    <div class="event-card">
+                        <div class="card-header">
+                            <span style="font-family: 'Fira Code'; color: #666; font-size: 0.7rem;">ID: MX-8821</span>
+                            <div class="card-status"></div>
+                        </div>
+                        <div class="event-body">
+                            <span class="event-date">2026-03-15</span>
+                            <h3 class="event-title">تأمين محيط المعسكر</h3>
+                            <p class="event-desc">تم إجراء مسح شامل للحواسيب الخادمة الخاصة بمعسكر المعذا الجوي وتحديث جدران الحماية.</p>
+                        </div>
+                    </div>
+                    <div class="event-card">
+                        <div class="card-header">
+                            <span style="font-family: 'Fira Code'; color: #666; font-size: 0.7rem;">ID: MX-8845</span>
+                            <div class="card-status"></div>
+                        </div>
+                        <div class="event-body">
+                            <span class="event-date">2026-03-28</span>
+                            <h3 class="event-title">فحص أجهزة الرصد</h3>
+                            <p class="event-desc">صيانة دورية للأنظمة الرقمية المسؤولة عن مراقبة الأحوال الجوية في المناطق الجبلية.</p>
+                        </div>
+                    </div>
+                    <div class="event-card">
+                        <div class="card-header">
+                            <span style="font-family: 'Fira Code'; color: #666; font-size: 0.7rem;">ID: MX-8890</span>
+                            <div class="card-status"></div>
+                        </div>
+                        <div class="event-body">
+                            <span class="event-date">2026-04-01</span>
+                            <h3 class="event-title">إطلاق قمر صناعي تجريبي</h3>
+                            <p class="event-desc">تم إطلاق القمر الصناعي الجديد المزود بحساسات دقيقة لمسح طبوغرافية المنطقة.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>تفاصيل الأحوال الجوية</h2>
+                
+                <div class="weather-alert-box">
+                    <div class="weather-alert-icon">⚠</div>
+                    <div class="weather-details">
+                        <p><span class="highlight">التاريخ:</span> الخميس 9/4/2026 - الجمعة 10/4/2026</p>
+                        <p><span class="highlight">التوقعات:</span> أمطار خفيفة مستمرة مصحوبة بضباب.</p>
+                        <p><span class="highlight">تأثير الموقع:</span> نظراً لأن المعسكر يقع <span class="highlight">في أعلى نقطة بولاية ضنك</span> وعلى قمة جبلية، من المتوقع انخفاض درجات الحرارة بشكل ملحوظ.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- قسم الخروج -->
+            <div class="exit-section">
+                <button class="btn btn-danger btn-large" id="exit-btn">LOGOUT / TERMINATE SESSION</button>
+            </div>
+        </main>
+
+        <footer>
+            <p class="director-msg">تم إرسال البيانات من قبل المديرة "؟؟؟؟"</p>
+            <p class="signature" style="margin-top: 10px; font-family: 'Fira Code'; color: var(--text-muted); font-size: 0.8rem;">AL-MUTHA AIR CAMP // SECURE CONNECTION ESTABLISHED</p>
+        </footer>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ==========================================
+        // 1. نظام الصوت
+        // ==========================================
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let rainNode;
+        let warpOsc;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTypingSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.05);
+            gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function startRainSound() {
+            if (!audioCtx || rainNode) return;
+            const bufferSize = 2 * audioCtx.sampleRate;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+
+            const whiteNoise = audioCtx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+            whiteNoise.loop = true;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 800;
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.value = 0.1;
+            whiteNoise.connect(filter);
+            filter.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            whiteNoise.start();
+            rainNode = whiteNoise;
+        }
+
+        function playWarpSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + 5);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 6);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 6);
+        }
+
+
+        // ==========================================
+        // 2. منطق الشاشة الافتتاحية
+        // ==========================================
+        const terminalContent = document.getElementById('terminal-content');
+        const introScreen = document.getElementById('intro-screen');
+        const mainContent = document.getElementById('main-content');
+        const startOverlay = document.getElementById('start-overlay');
+        const startBtn = document.getElementById('start-btn');
+        
+        const lines = [
+            "> Initializing Connection...",
+            "> Target: AL-MUTHA AIR CAMP...",
+            "> Wing: CYBER SECURITY...",
+            "> Accessing Global Network...",
+            "> Loading UI Assets...",
+            "> Systems Ready."
+        ];
+
+        let lineIndex = 0;
+        let charIndex = 0;
+
+        function typeWriter() {
+            if (lineIndex < lines.length) {
+                if (charIndex < lines[lineIndex].length) {
+                    terminalContent.textContent += lines[lineIndex].charAt(charIndex);
+                    charIndex++;
+                    playTypingSound();
+                    setTimeout(typeWriter, 40);
+                } else {
+                    terminalContent.innerHTML += "<br>";
+                    lineIndex++;
+                    charIndex = 0;
+                    setTimeout(typeWriter, 300);
+                }
+            } else {
+                setTimeout(() => {
+                    introScreen.style.transition = "opacity 1s";
+                    introScreen.style.opacity = 0;
+                    setTimeout(() => {
+                        introScreen.style.display = "none";
+                        mainContent.style.display = "block";
+                        setTimeout(() => { mainContent.style.opacity = 1; }, 100);
+                        startOverlay.style.display = 'flex';
+                        initThreeJS();
+                        initScrollAnimation(); // بدء مراقبة السكرول
+                    }, 1000);
+                }, 800);
+            }
+        }
+
+        // مراقبة السكرول لإظهار العناصر
+        function initScrollAnimation() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            document.querySelectorAll('section').forEach(section => {
+                observer.observe(section);
+            });
+        }
+
+        startBtn.addEventListener('click', () => {
+            initAudio();
+            startRainSound();
+            startOverlay.style.opacity = 0;
+            setTimeout(() => { startOverlay.style.display = 'none'; }, 500);
+        });
+
+        window.onload = typeWriter;
+
+
+        // ==========================================
+        // 3. منطق الخروج
+        // ==========================================
+        const exitBtn = document.getElementById('exit-btn');
+        const tributeOverlay = document.getElementById('tribute-overlay');
+        const tributeMsg = document.getElementById('tribute-msg');
+        const farewellLogo = document.getElementById('farewell-logo-img');
+        const canvasContainer = document.getElementById('canvas-container');
+        const finalBlackout = document.getElementById('final-blackout');
+        const replayBtn = document.getElementById('replay-btn');
+
+        let isExiting = false;
+
+        exitBtn.addEventListener('click', () => {
+            if (isExiting) return;
+            isExiting = true;
+            playWarpSound();
+
+            mainContent.style.transition = "opacity 1s";
+            mainContent.style.opacity = 0;
+
+            setTimeout(() => {
+                tributeOverlay.style.display = 'flex';
+                setTimeout(() => {
+                    tributeMsg.style.opacity = 1;
+                    tributeMsg.style.transform = 'translateY(0)';
+                }, 500);
+                setTimeout(() => {
+                    farewellLogo.style.opacity = 1;
+                    farewellLogo.style.transform = 'scale(1) rotate(0deg)';
+                }, 1500);
+            }, 1000);
+
+            setTimeout(() => {
+                canvasContainer.style.opacity = 0;
+                tributeOverlay.style.display = 'none';
+                finalBlackout.style.display = 'flex';
+            }, 6000);
+        });
+
+        replayBtn.addEventListener('click', () => {
+            location.reload();
+        });
+
+
+        // ==========================================
+        // 4. مشهد 3D
+        // ==========================================
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000500, 0.02);
+
+            const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+            camera.position.z = 45;
+            camera.position.y = 5;
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0x002200, 2);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0x00ff41, 1, 50);
+            pointLight.position.set(10, 10, 10);
+            scene.add(pointLight);
+
+            // --- الكرة ---
+            const globeGeometry = new THREE.IcosahedronGeometry(10, 2);
+            const globeMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0x00ff41, wireframe: true, transparent: true, opacity: 0.3 
+            });
+            const globe = new THREE.Mesh(globeGeometry, globeMaterial);
+            scene.add(globe);
+
+            const coreSphere = new THREE.Mesh(
+                new THREE.IcosahedronGeometry(9.5, 2), 
+                new THREE.MeshBasicMaterial({ color: 0x000000 })
+            );
+            scene.add(coreSphere);
+
+            // --- الحلقات ---
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x008f11 });
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(14, 0.1, 16, 100), ringMat);
+            ring1.rotation.x = Math.PI / 2;
+            scene.add(ring1);
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(18, 0.1, 16, 100), ringMat);
+            ring2.rotation.x = Math.PI / 1.5;
+            scene.add(ring2);
+
+            // --- المطر / النجوم ---
+            const rainCount = 4000;
+            const rainGeo = new THREE.BufferGeometry();
+            const rainPositions = new Float32Array(rainCount * 3);
+            const rainSpeeds = []; 
+
+            for(let i=0; i<rainCount; i++) {
+                rainPositions[i*3] = (Math.random() - 0.5) * 200;
+                rainPositions[i*3+1] = (Math.random() - 0.5) * 200;
+                rainPositions[i*3+2] = (Math.random() - 0.5) * 100;
+                rainSpeeds.push(Math.random());
+            }
+
+            rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+            const rainMat = new THREE.PointsMaterial({
+                color: 0x00ff41, size: 0.3, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending
+            });
+            const rainSystem = new THREE.Points(rainGeo, rainMat);
+            scene.add(rainSystem);
+
+            let warpSpeed = 0;
+            let fovTarget = 60;
+            let currentFov = 60;
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                if (isExiting) {
+                    warpSpeed += 0.5;
+                    if (warpSpeed > 50) warpSpeed = 50;
+                    if (globe.scale.x > 0) {
+                        globe.scale.subScalar(0.02);
+                        coreSphere.scale.subScalar(0.02);
+                    }
+                    fovTarget = 120;
+                    currentFov += (fovTarget - currentFov) * 0.05;
+                    camera.fov = currentFov;
+                    camera.updateProjectionMatrix();
+                } else {
+                    warpSpeed = 0;
+                    globe.rotation.y += 0.002;
+                    ring1.rotation.z -= 0.005;
+                    ring2.rotation.z += 0.003;
+                    
+                    const scrollY = window.scrollY;
+                    const maxScroll = document.body.scrollHeight - window.innerHeight;
+                    const scrollFraction = scrollY / maxScroll;
+                    camera.position.z = 45 - (scrollFraction * 15);
+                    camera.position.y = 5 + (scrollFraction * 10);
+                    camera.rotation.x = -scrollFraction * 0.2;
+                }
+
+                const positions = rainSystem.geometry.attributes.position.array;
+                
+                for(let i=0; i<rainCount; i++) {
+                    if (isExiting) {
+                        positions[i*3+2] += (2 + rainSpeeds[i] * warpSpeed); 
+                        if (positions[i*3+2] > 50) {
+                            positions[i*3+2] = -150;
+                        }
+                    } else {
+                        positions[i*3+1] -= 0.5; 
+                        if (positions[i*3+1] < -80) {
+                            positions[i*3+1] = 80;
+                        }
+                    }
+                }
+                rainSystem.geometry.attributes.position.needsUpdate = true;
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+
+            window.addEventListener('resize', () => {
+                const newWidth = window.innerWidth;
+                const newHeight = window.innerHeight;
+                camera.aspect = newWidth / newHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(newWidth, newHeight);
+            });
+        }
+    </script>
+</body>
+</html>
